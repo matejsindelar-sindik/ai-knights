@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dread & Steel: Clean First-Person Duel</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Tlačítko pro návrat do menu vpravo nahoře -->
+  <button id="menuBtn" class="menu-btn hidden" onclick="returnToLobby();">MENU (ESC)</button>
+
+  <!-- Mobilní dotykové ovládání -->
+  <div id="mobileControls" class="mobile-hud hidden">
+    <!-- Levý joystick (pohyb) -->
+    <div id="joystickLeft" class="joystick-container">
+      <div class="joystick-base">
+        <div id="joystickLeftStick" class="joystick-stick"></div>
+      </div>
+    </div>
+    
+    <!-- Pravý joystick (volba gardu) -->
+    <div id="joystickRight" class="joystick-container">
+      <div class="joystick-base">
+        <div id="joystickRightStick" class="joystick-stick"></div>
+      </div>
+      <div class="joystick-label">GARD</div>
+    </div>
+
+    <!-- Akční tlačítka -->
+    <div class="action-buttons-container">
+      <button id="btnAttack" class="action-btn attack-btn">SEK</button>
+      <button id="btnThrust" class="action-btn thrust-btn">BOD</button>
+      <button id="btnBlock" class="action-btn block-btn">BLOK</button>
+      <button id="btnClinch" class="action-btn clinch-btn">KLINČ</button>
+      <button id="btnCrossbow" class="action-btn crossbow-btn">KUŠE</button>
+    </div>
+  </div>
+
+  <div id="lobby" class="screen">
+    <div class="panel hero-panel">
+      <div class="eyebrow">Dread & Steel prototype</div>
+      <h1>Clean First-Person Duel</h1>
+      <p class="lead">Čitelný KCD-like souboj: jasný nápřah, krátké okno zásahu, návrat zbraně, stamina, bloky, parry a klinč.</p>
+      <div class="feature-grid">
+        <div><b>Směry útoku</b><span>nahoru, dolů, vlevo, vpravo, bod</span></div>
+        <div><b>Bez chaosu</b><span>pevný rytmus windup → swing → recovery</span></div>
+        <div><b>Čitelné AI</b><span>soupeř útok telegrafuje, neklube náhodně</span></div>
+        <div><b>Obrana</b><span>správný směr + načasování = parry</span></div>
+      </div>
+      <button id="startButton">Vstoupit do arény</button>
+      <!-- Výběr zbraně -->
+      <div class="weapon-select" style="margin: 20px 0; text-align: center;">
+        <div style="color: var(--gold2); font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 0.15em; margin-bottom: 12px;">Výběr zbraně</div>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <button id="wpnSword" class="wpn-btn active" onclick="selectWeapon('sword')" style="flex: 1; min-width: 80px; padding: 12px 8px; border: 2px solid var(--gold2); background: rgba(214,168,79,0.2); border-radius: 10px; color: white; font-family: 'Cinzel',serif; font-size: 11px; cursor: pointer;">
+            ⚔️<br>Meč
+          </button>
+          <button id="wpnAxe" class="wpn-btn" onclick="selectWeapon('axe')" style="flex: 1; min-width: 80px; padding: 12px 8px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.03); border-radius: 10px; color: #999; font-family: 'Cinzel',serif; font-size: 11px; cursor: pointer;">
+            🪓<br>Sekera
+          </button>
+          <button id="wpnMace" class="wpn-btn" onclick="selectWeapon('mace')" style="flex: 1; min-width: 80px; padding: 12px 8px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.03); border-radius: 10px; color: #999; font-family: 'Cinzel',serif; font-size: 11px; cursor: pointer;">
+            🔨<br>Palcát
+          </button>
+          <button id="wpnSpear" class="wpn-btn" onclick="selectWeapon('spear')" style="flex: 1; min-width: 80px; padding: 12px 8px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.03); border-radius: 10px; color: #999; font-family: 'Cinzel',serif; font-size: 11px; cursor: pointer;">
+            🔱<br>Kopí
+          </button>
+        </div>
+        <div id="weaponStats" style="margin-top: 10px; font-size: 10px; color: #999; letter-spacing: 0.05em;">
+          ⚔️ Rychlý · Poškození 24 · Dosah 2.4m
+        </div>
+      </div>
+      <button id="toggleTouchBtn" class="gothic-btn" style="margin-top: 12px; border: 1.5px dashed rgba(214, 168, 79, 0.45); background: transparent; color: var(--gold2); font-size: 11px; padding: 10px 20px;">Dotykové ovládání: VYP</button>
+      <p class="small">Klikni do hry pro uzamčení myši. Restart kola: R.</p>
+    </div>
+  </div>
+
+  <div id="topHud" class="top-hud hidden">
+    <div class="hud-card player-card">
+      <div class="name">Hráč</div>
+      <div class="bar hp"><span id="pHealth"></span><em id="pHealthTxt">100 / 100</em></div>
+      <div class="bar stamina"><span id="pStamina"></span><em id="pStaminaTxt">100</em></div>
+    </div>
+
+    <div class="center-hud">
+      <div id="scoreLine">SKÓRE 0 : 0</div>
+      <div id="combatState">● STŘEH</div>
+      <div id="enemyIntent">Soupeř čeká</div>
+    </div>
+
+    <div class="hud-card enemy-card">
+      <div class="name">Soupeř</div>
+      <div class="bar hp"><span id="eHealth"></span><em id="eHealthTxt">100 / 100</em></div>
+      <div class="bar stamina"><span id="eStamina"></span><em id="eStaminaTxt">100</em></div>
+    </div>
+  </div>
+
+  <div id="reticle" class="reticle hidden">
+    <span></span>
+    <div id="perfect-shield" class="perfect-shield hidden">🛡</div>
+  </div>
+
+  <div id="directionRose" class="direction-rose hidden">
+    <div id="rose-up" class="dir dir-up">▲</div>
+    <div id="rose-right" class="dir dir-right">▶</div>
+    <div id="rose-down" class="dir dir-down">▼</div>
+    <div id="rose-left" class="dir dir-left">◀</div>
+    <div id="rose-thrust" class="dir dir-thrust">⊙</div>
+    <div class="rose-label">gard</div>
+  </div>
+
+  <div id="bottomHud" class="bottom-hud hidden">
+    <span><b>WASD</b> pohyb</span>
+    <span><b>Myš</b> směr gardu / rozhlížení</span>
+    <span><b>LMB</b> útok</span>
+    <span><b>RMB</b> blok / parry</span>
+    <span><b>E</b> bodnutí</span>
+    <span><b>F</b> klinč</span>
+    <span><b>Q</b> kuše</span>
+    <span><b>R</b> restart</span>
+  </div>
+
+  <div id="comboLine" class="combo-line hidden">
+    <div><b>KOMBO</b> <span id="comboVal">žádné</span></div>
+    <div style="font-size: 10px; margin-top: 6px; color: #888; line-height: 1.45;">
+      Změna linie: ▲ → ▶ → ◀<br>
+      Drtivý bod: ◀ → ▶ → ⊙
+    </div>
+  </div>
+  <div id="floatingLog" class="floating-log"></div>
+  <div id="bloodFlash" class="blood-flash"></div>
+
+  <div id="endBanner" class="end-banner hidden">
+    <h2 id="endTitle">VÍTĚZSTVÍ</h2>
+    <p id="endSub">Stiskni R pro další souboj</p>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

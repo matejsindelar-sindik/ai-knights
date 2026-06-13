@@ -1,0 +1,176 @@
+/* Custom styling for Dread & Steel */
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+    background-color: #050508;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+h1, h2, h3, .gothic-font {
+    font-family: 'Cinzel', serif;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+}
+
+/* Vignette overlay */
+#ambient-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    background: radial-gradient(circle, transparent 35%, rgba(4,4,6,0.92) 100%);
+    z-index: 10;
+}
+
+/* Glassmorphism panel styles */
+.gothic-panel {
+    background: linear-gradient(135deg, rgba(20, 20, 28, 0.88) 0%, rgba(10, 10, 15, 0.95) 100%);
+    border: 1px solid rgba(184, 134, 11, 0.25);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.85), inset 0 1px 1px rgba(255,255,255,0.06);
+    backdrop-filter: blur(8px);
+    border-radius: 8px;
+}
+
+.gothic-btn {
+    background: linear-gradient(to bottom, #8b1e1e, #5f1010);
+    border: 1px solid #b8860b;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+    transition: all 0.2s ease;
+}
+
+.gothic-btn:hover {
+    background: linear-gradient(to bottom, #a82a2a, #751515);
+    box-shadow: 0 6px 14px rgba(168, 42, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+.bar-container {
+    background-color: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 2px 5px rgba(0,0,0,0.9);
+}
+
+.primary-gothic-btn {
+    background: linear-gradient(to bottom, #1e40af, #1e3a8a);
+    border: 1px solid #3b82f6;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+    transition: all 0.2s ease;
+}
+
+.primary-gothic-btn:hover {
+    background: linear-gradient(to bottom, #2563eb, #1d4ed8);
+    box-shadow: 0 6px 14px rgba(59, 130, 246, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+.gold-gothic-btn {
+    background: linear-gradient(to bottom, #b27728, #693c10);
+    border: 1px solid #d4a84f;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    transition: all 0.2s ease;
+}
+
+.gold-gothic-btn:hover {
+    background: linear-gradient(to bottom, #d4a84f, #aa8c2c);
+    box-shadow: 0 6px 14px rgba(212, 168, 79, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+.secondary-gothic-btn {
+    background: rgba(30, 30, 45, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transition: all 0.2s ease;
+}
+
+.secondary-gothic-btn:hover {
+    background: rgba(40, 40, 60, 0.8);
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: translateY(-1px);
+}
+
+/* Scoreboard item indicators */
+.score-color-box {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+.scoreboard-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    padding: 3px 0;
+}
+
+.scoreboard-row:last-child {
+    border-bottom: none;
+}
+
+.score-dead {
+    text-decoration: line-through;
+    opacity: 0.45;
+}
+
+/* Lobby player item indicators */
+.player-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+}
+
+.player-item .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 10px;
+}
+
+/* Notification layout */
+.notification {
+    background: rgba(20, 15, 15, 0.88);
+    border: 1px solid rgba(184, 134, 11, 0.4);
+    padding: 8px 20px;
+    border-radius: 20px;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+    white-space: nowrap;
+    animation: slide-up-fade 2s forwards;
+}
+
+@keyframes slide-up-fade {
+    0% { opacity: 0; transform: translateY(20px); }
+    15% { opacity: 1; transform: translateY(0); }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-20px); }
+}
+
+/* Custom scrollbar for lobby player lists */
+#lobby-player-list::-webkit-scrollbar {
+    width: 4px;
+}
+#lobby-player-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+#lobby-player-list::-webkit-scrollbar-thumb {
+    background: rgba(184, 134, 11, 0.3);
+    border-radius: 2px;
+}
+#lobby-player-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(184, 134, 11, 0.5);
+}

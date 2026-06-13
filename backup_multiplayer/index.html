@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dread & Steel: Physics Arena — Verlet Multiplayer</title>
+    <!-- Tailwind CSS pro herní rozhraní -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts pro stylové písmo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #050508;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1, h2, h3, .gothic-font {
+            font-family: 'Cinzel', serif;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+        /* Efekt viněty a temné atmosféry */
+        #ambient-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 35%, rgba(4,4,6,0.92) 100%);
+            z-index: 10;
+        }
+        /* Glassmorphism panel styles */
+        .gothic-panel {
+            background: linear-gradient(135deg, rgba(20, 20, 28, 0.88) 0%, rgba(10, 10, 15, 0.95) 100%);
+            border: 1px solid rgba(184, 134, 11, 0.25);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.85), inset 0 1px 1px rgba(255,255,255,0.06);
+            backdrop-filter: blur(8px);
+            border-radius: 8px;
+        }
+        .gothic-btn {
+            background: linear-gradient(to bottom, #8b1e1e, #5f1010);
+            border: 1px solid #b8860b;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+            transition: all 0.2s ease;
+        }
+        .gothic-btn:hover {
+            background: linear-gradient(to bottom, #a82a2a, #751515);
+            box-shadow: 0 6px 14px rgba(168, 42, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            transform: translateY(-1px);
+        }
+        .primary-gothic-btn {
+            background: linear-gradient(to bottom, #1e40af, #1e3a8a);
+            border: 1px solid #3b82f6;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+            transition: all 0.2s ease;
+        }
+        .primary-gothic-btn:hover {
+            background: linear-gradient(to bottom, #2563eb, #1d4ed8);
+            box-shadow: 0 6px 14px rgba(59, 130, 246, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            transform: translateY(-1px);
+        }
+        .gold-gothic-btn {
+            background: linear-gradient(to bottom, #b27728, #693c10);
+            border: 1px solid #d4a84f;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            transition: all 0.2s ease;
+        }
+        .gold-gothic-btn:hover {
+            background: linear-gradient(to bottom, #d4a84f, #aa8c2c);
+            box-shadow: 0 6px 14px rgba(212, 168, 79, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            transform: translateY(-1px);
+        }
+        .secondary-gothic-btn {
+            background: rgba(30, 30, 45, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.2s ease;
+        }
+        .secondary-gothic-btn:hover {
+            background: rgba(40, 40, 60, 0.8);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        .bar-container {
+            background-color: rgba(0, 0, 0, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.9);
+        }
+        .notification-toast {
+            animation: slide-up-fade 2s forwards;
+        }
+        @keyframes slide-up-fade {
+            0% { opacity: 0; transform: translate(-50%, 20px); }
+            15% { opacity: 1; transform: translate(-50%, 0); }
+            80% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-50%, -20px); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Hlavní menu / Lobby Screen -->
+    <div id="lobby-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-cover bg-center text-white p-6" style="background: linear-gradient(to bottom, rgba(5, 5, 8, 0.94), rgba(12, 12, 18, 0.98));">
+        <div class="max-w-xl w-full text-center space-y-5 gothic-panel p-8 border border-yellow-800/40">
+            <h1 class="text-5xl md:text-6xl font-extrabold tracking-wider text-red-600 drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)]">DREAD & STEEL</h1>
+            <p class="text-gray-400 text-xs tracking-widest uppercase">Fyzikální bojový simulátor s Verletovým integrátorem — verze bez štítu</p>
+            
+            <!-- Výběr zbraně -->
+            <div class="space-y-2">
+                <h2 class="text-md tracking-wide font-bold text-gray-300">Zvol si své vybavení</h2>
+                <div class="grid grid-cols-3 gap-2" id="weapon-selector">
+                    <button id="btn-sword" class="border-2 border-red-800 bg-red-950/30 hover:bg-red-950/50 rounded-lg p-2.5 transition flex flex-col items-center">
+                        <span class="text-xl">⚔️</span>
+                        <span class="font-bold text-xs mt-1 text-red-400">Meč</span>
+                        <span class="text-[9px] text-gray-400">Vyvážený</span>
+                    </button>
+                    <button id="btn-axe" class="border-2 border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 rounded-lg p-2.5 transition flex flex-col items-center">
+                        <span class="text-xl">🪓</span>
+                        <span class="font-bold text-xs mt-1">Sekera</span>
+                        <span class="text-[9px] text-gray-400">Síla & Dosah</span>
+                    </button>
+                    <button id="btn-hammer" class="border-2 border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 rounded-lg p-2.5 transition flex flex-col items-center">
+                        <span class="text-xl">🔨</span>
+                        <span class="font-bold text-xs mt-1">Kladivo</span>
+                        <span class="text-[9px] text-gray-400">Těžký Impakt</span>
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-zinc-800/40 my-3" />
+
+            <!-- Výběr režimu hry -->
+            <div class="space-y-3">
+                <!-- Lokální hra -->
+                <button id="btn-start-local" class="w-full py-3.5 gothic-btn font-bold tracking-widest text-sm rounded-lg shadow-lg border border-red-500 text-white">
+                    🏰 VSTOUPIT DO ARÉNY (VS BOT)
+                </button>
+                
+                <div class="flex items-center text-zinc-500 text-[10px] tracking-widest uppercase my-2">
+                    <div class="flex-grow h-px bg-zinc-800/60"></div>
+                    <span class="px-3">NEBO ONLINE ARENA</span>
+                    <div class="flex-grow h-px bg-zinc-800/60"></div>
+                </div>
+
+                <!-- Multiplayer Možnosti -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-create-arena" class="py-3 primary-gothic-btn font-bold tracking-wider text-xs rounded-lg text-white">
+                        🏰 VYTVOŘIT MÍSTNOST
+                    </button>
+                    <div class="flex space-x-1">
+                        <input id="room-code-input" type="text" maxlength="5" placeholder="KÓD" class="w-1/2 p-2 bg-black/70 border border-yellow-800/30 rounded-lg text-center font-bold tracking-widest uppercase text-sm outline-none focus:border-red-500" />
+                        <button id="btn-join-arena" class="w-1/2 py-3 gold-gothic-btn font-bold tracking-wider text-xs rounded-lg text-white">
+                            ⚔️ PŘIPOJIT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Čekací místnost lobby -->
+    <div id="waiting-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center text-white p-6 hidden" style="background: linear-gradient(to bottom, rgba(5, 5, 8, 0.96), rgba(12, 12, 18, 0.99));">
+        <div class="max-w-md w-full text-center space-y-6 gothic-panel p-8 border border-yellow-800/40">
+            <h2 class="text-3xl font-extrabold tracking-wider text-red-500">ČEKACÍ MÍSTNOST</h2>
+            <hr class="border-zinc-800/40" />
+
+            <!-- Kód místnosti -->
+            <div class="bg-black/60 border border-dashed border-yellow-800/40 rounded-lg p-4 flex flex-col items-center space-y-1 relative">
+                <span class="text-[10px] text-zinc-500 uppercase tracking-widest">Kód Arény:</span>
+                <span id="display-room-code" class="text-4xl font-extrabold tracking-widest text-yellow-500 gothic-font">-----</span>
+                <button id="btn-copy-code" class="absolute top-2 right-2 text-xs bg-zinc-800 hover:bg-yellow-800/40 p-1 px-2 rounded transition">Kopírovat</button>
+            </div>
+
+            <!-- Seznam hráčů -->
+            <div class="text-left space-y-2">
+                <h3 class="text-xs text-zinc-400 font-bold uppercase tracking-wider">Bojovníci v lobby (<span id="player-count">1/6</span>)</h3>
+                <div id="lobby-player-list" class="bg-black/40 border border-zinc-800/60 rounded-lg p-2 max-h-40 overflow-y-auto space-y-1.5 text-sm">
+                    <!-- Dynamicky -->
+                </div>
+            </div>
+
+            <!-- Status zpráva -->
+            <div id="waiting-status" class="text-xs italic text-zinc-400">Čekání na připojení ostatních hráčů...</div>
+
+            <hr class="border-zinc-800/40" />
+
+            <!-- Tlačítka -->
+            <div class="flex space-x-3">
+                <button id="btn-start-multiplayer" class="flex-grow py-3 gold-gothic-btn font-bold tracking-wider text-xs rounded-lg text-white hidden">
+                    ⚔️ ZAHÁJIT SOUBOJ
+                </button>
+                <button id="btn-disconnect-lobby" class="py-3 secondary-gothic-btn font-bold tracking-wider text-xs rounded-lg text-zinc-300 w-1/3">
+                    ZPĚT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ambientní efekty a clona -->
+    <div id="ambient-overlay"></div>
+
+    <!-- Herní HUD -->
+    <div id="game-hud" class="absolute inset-x-0 top-0 z-40 p-4 flex justify-between items-start pointer-events-none hidden">
+        <!-- Hráč (Váš rytíř) -->
+        <div class="flex flex-col space-y-1">
+            <span class="text-xs tracking-wider text-blue-400 font-bold uppercase drop-shadow">VÁŠ RYTIŘ</span>
+            <div class="w-64 h-6 bar-container border border-blue-900/40 rounded-md overflow-hidden relative shadow-lg">
+                <div id="p1-health" class="h-full bg-gradient-to-r from-blue-800 via-blue-600 to-cyan-500 transition-all duration-100" style="width: 100%;"></div>
+                <div id="p1-health-text" class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white drop-shadow">100 / 100</div>
+            </div>
+            <!-- Stamina bar -->
+            <div class="w-64 h-2 bar-container border border-blue-950/30 rounded-sm overflow-hidden relative">
+                <div id="p1-stamina" class="h-full bg-yellow-500" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- Střed: Scoreboard / Lokální status -->
+        <div class="flex flex-col items-center justify-center space-y-1 text-white pointer-events-none">
+            <span id="hud-network-indicator" class="text-[10px] tracking-widest text-gray-400 uppercase font-bold bg-black/50 px-3 py-1 rounded border border-zinc-800/40">LOKÁLNÍ HRA</span>
+            
+            <!-- Multiplayer Tabulka Skóre / Scoreboard -->
+            <div id="hud-scoreboard-box" class="gothic-panel p-3 min-w-[150px] text-center hidden mt-2">
+                <div class="text-[9px] text-yellow-500 font-bold tracking-widest uppercase border-b border-zinc-800/40 pb-1 mb-1.5">Skóre Souboje</div>
+                <div id="hud-scoreboard-list" class="space-y-1 text-xs">
+                    <!-- Dynamicky -->
+                </div>
+            </div>
+
+            <!-- Lokální Skóre (1v1) -->
+            <div id="local-score-box" class="text-3xl font-extrabold tracking-wider bg-black/75 px-5 py-1.5 rounded-lg border border-yellow-800/30 shadow-2xl gothic-font text-yellow-500">
+                0 - 0
+            </div>
+        </div>
+
+        <!-- Locked Target / Protivník (Červený) -->
+        <div class="flex flex-col items-end space-y-1">
+            <span id="target-name" class="text-xs tracking-wider text-red-400 font-bold uppercase drop-shadow">ŠAMPION ARÉNY</span>
+            <div class="w-64 h-6 bar-container border border-red-900/40 rounded-md overflow-hidden relative shadow-lg">
+                <div id="p2-health" class="h-full bg-gradient-to-l from-red-800 via-red-600 to-orange-500 transition-all duration-100" style="width: 100%;"></div>
+                <div id="p2-health-text" class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white drop-shadow">100 / 100</div>
+            </div>
+            <!-- Opponent stamina -->
+            <div class="w-64 h-2 bar-container border border-red-950/30 rounded-sm overflow-hidden relative">
+                <div id="p2-stamina" class="h-full bg-yellow-600" style="width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rychloměr & nápověda kláves -->
+    <div id="weapon-speedometer" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 bg-black/80 border border-yellow-800/20 px-6 py-3 rounded-xl flex items-center space-x-6 text-white pointer-events-none hidden shadow-2xl gothic-panel">
+        <div class="flex flex-col items-center">
+            <span class="text-[9px] text-zinc-400 tracking-wider uppercase font-semibold">Aktuální rychlost zbraně</span>
+            <span id="speed-indicator" class="text-lg font-bold text-yellow-500 tracking-wide">0.0 m/s</span>
+        </div>
+        <div class="h-8 w-px bg-zinc-800"></div>
+        <div class="text-xs text-zinc-300 font-medium">
+            <span class="text-blue-400 font-bold uppercase">W, A, S, D</span> = pohyb &emsp;
+            <span class="text-red-400 font-bold uppercase">Myš</span> = švih zbraní &emsp;
+            <span class="text-yellow-400 font-bold uppercase">R</span> = restart &emsp;
+            <span class="text-green-400 font-bold uppercase">ESC</span> = menu
+        </div>
+    </div>
+
+    <!-- Plovoucí zpráva o vítězství/prohře -->
+    <div id="combat-banner" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none hidden text-center scale-95 opacity-0 transition-all duration-300">
+        <h2 id="combat-banner-text" class="text-6xl font-black tracking-widest text-red-600 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">PORÁŽKA</h2>
+        <p class="text-gray-300 text-sm tracking-widest mt-2 uppercase">Stiskni [R] pro další kolo</p>
+    </div>
+
+    <!-- Tlačítko pro návrat do menu vpravo nahoře -->
+    <button id="menu-btn" class="absolute top-28 right-4 z-50 gothic-panel gothic-btn px-4 py-2 text-xs font-bold rounded-lg border border-red-500/40 text-white cursor-pointer hidden">
+        MENU (ESC)
+    </button>
+
+    <!-- NOTIFIKACE (Toasty) -->
+    <div id="game-notifications" class="absolute bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-50 pointer-events-none"></div>
+
+    <!-- Canvas pro Three.js -->
+    <div id="canvas-container" class="w-full h-full"></div>
+
+    <script type="module" src="/main.js"></script>
+</body>
+</html>

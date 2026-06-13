@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dread & Steel: Physics Arena</title>
+    <!-- Tailwind CSS pro herní rozhraní -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js pro 3D grafiku -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts pro stylové písmo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #0c0c12;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1, h2, h3, .gothic-font {
+            font-family: 'Cinzel', serif;
+        }
+        /* Efekt viněty a temné atmosféry */
+        #ambient-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 40%, rgba(0,0,0,0.85) 100%);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Hlavní menu / Výběr zbraní -->
+    <div id="lobby-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-cover bg-center text-white p-6" style="background: linear-gradient(to bottom, rgba(12, 12, 18, 0.95), rgba(6, 6, 9, 0.98));">
+        <div class="max-w-xl text-center space-y-6">
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-wider text-red-600 drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)]">DREAD & STEEL</h1>
+            <p class="text-gray-400 text-sm md:text-base tracking-widest uppercase">Fyzikální bojový simulátor inspirovaný Exanimou</p>
+            
+            <div class="border border-red-900/40 bg-red-950/10 rounded-lg p-5 text-left space-y-3 my-4">
+                <h3 class="text-red-500 font-semibold tracking-wide uppercase text-sm border-b border-red-900/30 pb-1">Bojové Mechaniky</h3>
+                <ul class="text-xs text-gray-300 space-y-2 list-disc list-inside">
+                    <li><strong class="text-white">Meč jako prodloužení těla:</strong> Zbraň nemá animace. Pohybem myši přímo ovládáte ruku. Rychlý pohyb v prostoru udává švihu sílu a směr.</li>
+                    <li><strong class="text-white">Práce s těžištěm (Footwork):</strong> Krokováním vpřed (W) v momentě zásahu přidáte čepeli kinetickou energii pro drtivý zásah.</li>
+                    <li><strong class="text-white">Aktivní krytí:</strong> Podržením <span class="bg-gray-800 px-1.5 py-0.5 rounded text-red-400 font-bold">Pravého tlačítka</span> zvednete štít a vykryjete útoky.</li>
+                    <li><strong class="text-white">Clashing:</strong> Pokud se střetnou dvě zbraně, fyzicky se odrazí s doprovodnými jiskrami.</li>
+                </ul>
+            </div>
+
+            <!-- Výběr zbraně -->
+            <div class="space-y-3">
+                <h2 class="text-xl tracking-wide font-bold text-gray-300">Zvol si své vybavení</h2>
+                <div class="grid grid-cols-3 gap-3" id="weapon-selector">
+                    <button onclick="selectWeapon('sword')" id="btn-sword" class="border-2 border-red-700 bg-red-950/30 hover:bg-red-950/50 rounded-lg p-3 transition flex flex-col items-center">
+                        <span class="text-2xl">⚔️</span>
+                        <span class="font-bold text-sm mt-1">Meč</span>
+                        <span class="text-[10px] text-gray-400 mt-1">Vyvážený & Rychlý</span>
+                    </button>
+                    <button onclick="selectWeapon('axe')" id="btn-axe" class="border-2 border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 rounded-lg p-3 transition flex flex-col items-center">
+                        <span class="text-2xl">🪓</span>
+                        <span class="font-bold text-sm mt-1">Sekera</span>
+                        <span class="text-[10px] text-gray-400 mt-1">Dlouhý dosah & Síla</span>
+                    </button>
+                    <button onclick="selectWeapon('hammer')" id="btn-hammer" class="border-2 border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 rounded-lg p-3 transition flex flex-col items-center">
+                        <span class="text-2xl">🔨</span>
+                        <span class="font-bold text-sm mt-1">Kladivo</span>
+                        <span class="text-[10px] text-gray-400 mt-1">Obrovská váha & Impakt</span>
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full mt-6 py-4 bg-red-700 hover:bg-red-600 font-bold tracking-widest text-lg rounded-lg shadow-lg hover:shadow-red-900/30 transition duration-300 transform hover:-translate-y-0.5 border border-red-500">
+                VSTOUPIT DO ARÉNY
+            </button>
+        </div>
+    </div>
+
+    <!-- Ambientní efekty a clona -->
+    <div id="ambient-overlay"></div>
+
+    <!-- Herní HUD -->
+    <div id="game-hud" class="absolute inset-x-0 top-0 z-40 p-4 flex justify-between items-start pointer-events-none hidden">
+        <!-- Hráč (Modrý) -->
+        <div class="flex flex-col space-y-1">
+            <span class="text-xs tracking-wider text-blue-400 font-bold uppercase drop-shadow">Bojovník (Hráč)</span>
+            <div class="w-64 h-6 bg-black/80 border border-blue-900/50 rounded-md overflow-hidden relative shadow-lg">
+                <div id="p1-health" class="h-full bg-gradient-to-r from-blue-700 to-cyan-500 transition-all duration-100" style="width: 100%;"></div>
+                <div id="p1-health-text" class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white drop-shadow">100 / 100</div>
+            </div>
+            <!-- Stamina / Balance bar -->
+            <div class="w-64 h-2 bg-black/80 border border-blue-950 rounded-sm overflow-hidden relative">
+                <div id="p1-stamina" class="h-full bg-yellow-500" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- Skóre -->
+        <div class="flex flex-col items-center justify-center space-y-1 text-white">
+            <span class="text-xs tracking-widest text-gray-400 uppercase font-bold">Souboj</span>
+            <div class="text-3xl font-extrabold tracking-wider bg-black/60 px-5 py-1.5 rounded-lg border border-zinc-800/80 shadow-2xl" id="score-display">0 - 0</div>
+            <span class="text-[10px] text-zinc-500 tracking-wider">KLIKNUTÍM UZAMKNEŠ MYŠ</span>
+        </div>
+
+        <!-- AI Protivník (Červený) -->
+        <div class="flex flex-col items-end space-y-1">
+            <span class="text-xs tracking-wider text-red-400 font-bold uppercase drop-shadow">Šampion Arény</span>
+            <div class="w-64 h-6 bg-black/80 border border-red-900/50 rounded-md overflow-hidden relative shadow-lg">
+                <div id="p2-health" class="h-full bg-gradient-to-l from-red-700 to-orange-500 transition-all duration-100" style="width: 100%;"></div>
+                <div id="p2-health-text" class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white drop-shadow">100 / 100</div>
+            </div>
+            <!-- AI Balance bar -->
+            <div class="w-64 h-2 bg-black/80 border border-red-950 rounded-sm overflow-hidden relative">
+                <div id="p2-stamina" class="h-full bg-yellow-600" style="width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Spodní rychloměr & nápověda kláves -->
+    <div id="weapon-speedometer" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 bg-black/70 border border-zinc-800 px-6 py-3 rounded-xl flex items-center space-x-6 text-white pointer-events-none hidden shadow-2xl">
+        <div class="flex flex-col items-center">
+            <span class="text-[9px] text-zinc-400 tracking-wider uppercase font-semibold">Aktuální rychlost zbraně</span>
+            <span id="speed-indicator" class="text-lg font-bold text-yellow-500 tracking-wide">0.0 m/s</span>
+        </div>
+        <div class="h-8 w-px bg-zinc-800"></div>
+        <div class="text-xs text-zinc-300 font-medium">
+            <span class="text-blue-400 font-bold uppercase">W, A, S, D</span> = pohyb &emsp;
+            <span class="text-red-400 font-bold uppercase">Myš</span> = švih zbraní &emsp;
+            <span class="text-yellow-400 font-bold uppercase">Pravé tl.</span> = Krytí štítem &emsp;
+            <span class="text-green-400 font-bold uppercase">R</span> = restart
+        </div>
+    </div>
+
+    <!-- Plovoucí zpráva o vítězství/prohře -->
+    <div id="combat-banner" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none hidden text-center scale-95 opacity-0 transition-all duration-300">
+        <h2 id="combat-banner-text" class="text-6xl font-black tracking-widest text-red-600 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">PORÁŽKA</h2>
+        <p class="text-gray-300 text-sm tracking-widest mt-2 uppercase">Stiskni [R] pro další kolo</p>
+    </div>
+
+    <!-- Canvas pro Three.js -->
+    <div id="canvas-container" class="w-full h-full"></div>
+
+    <script>
+        let scene, camera, renderer;
+        let p1, p2;
+        let lastTime = 0;
+        let score = { player: 0, ai: 0 };
+        let activeWeapon = 'sword';
+        let gameRunning = false;
+        let timeScale = 1.0; // Pro zpomalený záběr (slow motion)
+        let particles = [];
+        let bloodDecals = [];
+
+        // Citlivost myši a limity
+        let mouseX = 0, mouseY = 0;
+        let mouseDeltaX = 0, mouseDeltaY = 0;
+        let isRightMouseDown = false;
+
+        // Vlastnosti zbraní (hmotnost, délka čepele, poškození, barva, vliv na setrvačnost)
+        const WEAPON_CONFIGS = {
+            sword: {
+                mass: 2.2,
+                length: 1.0,
+                color: 0xcccccc,
+                baseDamage: 25,
+                alignmentForce: 140, // Jak rychle se snaží srovnat s rukou
+                drag: 0.12,
+                icon: '⚔️'
+            },
+            axe: {
+                mass: 3.8,
+                length: 1.15,
+                color: 0x999999,
+                baseDamage: 38,
+                alignmentForce: 95,
+                drag: 0.18,
+                icon: '🪓'
+            },
+            hammer: {
+                mass: 6.5,
+                length: 1.1,
+                color: 0x666666,
+                baseDamage: 55,
+                alignmentForce: 60,
+                drag: 0.25,
+                icon: '🔨'
+            }
+        };
+
+        function selectWeapon(type) {
+            activeWeapon = type;
+            const buttons = ['sword', 'axe', 'hammer'];
+            buttons.forEach(b => {
+                const btn = document.getElementById(`btn-${b}`);
+                if (b === type) {
+                    btn.classList.add('border-red-700', 'bg-red-950/30');
+                    btn.classList.remove('border-zinc-800', 'bg-zinc-900/50');
+                } else {
+                    btn.classList.remove('border-red-700', 'bg-red-950/30');
+                    btn.classList.add('border-zinc-800', 'bg-zinc-900/50');
+                }
+            });
+        }
+
+        // Spuštění hry z menu
+        function startGame() {
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            document.getElementById('weapon-speedometer').classList.remove('hidden');
+            renderer.domElement.requestPointerLock();
+            gameRunning = true;
+            resetRound();
+        }
+
+        function initEngine() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x06060c);
+            scene.fog = new THREE.FogExp2(0x06060c, 0.05);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 4, 6);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.95;
+            container.appendChild(renderer.domElement);
+
+            // Hlavní světlo (shora, jako zamračená obloha / kruhová aréna)
+            const mainLight = new THREE.DirectionalLight(0xffeedd, 1.8);
+            mainLight.position.set(5, 15, 3);
+            mainLight.castShadow = true;
+            mainLight.shadow.mapSize.width = 1024;
+            mainLight.shadow.mapSize.height = 1024;
+            mainLight.shadow.camera.near = 0.5;
+            mainLight.shadow.camera.far = 40;
+            mainLight.shadow.camera.left = -12;
+            mainLight.shadow.camera.right = 12;
+            mainLight.shadow.camera.top = 12;
+            mainLight.shadow.camera.bottom = -12;
+            mainLight.shadow.bias = -0.0005;
+            scene.add(mainLight);
+
+            // Sekundární ambientní plnící světlo (modravý tón)
+            const fillLight = new THREE.AmbientLight(0x22263a, 0.65);
+            scene.add(fillLight);
+
+            // Výstavba kruhové arény s loučemi
+            buildArena();
+
+            // Vytvoření hráčů
+            p1 = new Fighter({
+                isPlayer: true,
+                color: 0x4488cc,
+                accentColor: 0x224488,
+                position: new THREE.Vector3(-2.5, 0, 0),
+                weaponType: activeWeapon
+            });
+
+            p2 = new Fighter({
+                isPlayer: false,
+                color: 0xcc4444,
+                accentColor: 0x882222,
+                position: new THREE.Vector3(2.5, 0, 0),
+                weaponType: 'sword' // AI má vyvážený meč
+            });
+
+            // Přidání do scény
+            scene.add(p1.group);
+            scene.add(p2.group);
+
+            // Události vstupu
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mousedown', handleMouseDown);
+            document.addEventListener('mouseup', handleMouseUp);
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+        }
+
+        function buildArena() {
+            const arenaRadius = 9;
+
+            // Podlaha - staré kamenné dláždění
+            const floorGeo = new THREE.CylinderGeometry(arenaRadius, arenaRadius, 0.5, 48);
+            const floorMat = new THREE.MeshStandardMaterial({ 
+                color: 0x1f1f28, 
+                roughness: 0.85, 
+                metalness: 0.1 
+            });
+            const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+            floorMesh.position.y = -0.25;
+            floorMesh.receiveShadow = true;
+            scene.add(floorMesh);
+
+            // Kruhová zeď z kamenných sloupů
+            const columnGeo = new THREE.CylinderGeometry(0.35, 0.4, 4, 8);
+            const columnMat = new THREE.MeshStandardMaterial({ color: 0x181822, roughness: 0.9 });
+
+            for (let i = 0; i < 16; i++) {
+                const angle = (i / 16) * Math.PI * 2;
+                const x = Math.cos(angle) * arenaRadius;
+                const z = Math.sin(angle) * arenaRadius;
+
+                const column = new THREE.Mesh(columnGeo, columnMat);
+                column.position.set(x, 1.8, z);
+                column.castShadow = true;
+                column.receiveShadow = true;
+                scene.add(column);
+
+                // Každý druhý sloup má plápolající louč
+                if (i % 2 === 0) {
+                    addTorch(x, 2.5, z, angle + Math.PI);
+                }
+            }
+        }
+
+        // Plápolající středověká louč
+        function addTorch(x, y, z, angle) {
+            const torchGroup = new THREE.Group();
+            torchGroup.position.set(x, y, z);
+
+            // Držák louče
+            const holderGeo = new THREE.BoxGeometry(0.08, 0.4, 0.08);
+            const holderMat = new THREE.MeshStandardMaterial({ color: 0x2d1a10, roughness: 0.7 });
+            const holder = new THREE.Mesh(holderGeo, holderMat);
+            holder.position.set(0, 0, 0);
+            torchGroup.add(holder);
+
+            // Světelný zdroj ohně
+            const torchLight = new THREE.PointLight(0xff5500, 2.5, 12);
+            torchLight.position.set(0, 0.25, 0);
+            torchLight.castShadow = true;
+            torchLight.shadow.bias = -0.002;
+            torchGroup.add(torchLight);
+
+            scene.add(torchGroup);
+
+            // Registrace pro plápolající efekt v herní smyčce
+            torchGroup.userData = {
+                light: torchLight,
+                baseIntensity: 2.5,
+                seed: Math.random() * 100
+            };
+            torches.push(torchGroup);
+        }
+
+        let torches = [];
+
+        class Fighter {
+            constructor({ isPlayer, color, accentColor, position, weaponType }) {
+                this.isPlayer = isPlayer;
+                this.alive = true;
+                this.health = 100;
+                this.maxHealth = 100;
+                this.stamina = 100;
+                this.weaponType = weaponType;
+                
+                // Kapsle bojovníka (fyzické tělo)
+                this.pos = position.clone();
+                this.vel = new THREE.Vector3();
+                this.radius = 0.55;
+                this.mass = 80; // kg
+                this.angle = isPlayer ? Math.PI : 0;
+                this.targetAngle = this.angle;
+
+                this.stunned = 0; // Stun timer
+                this.blocking = false;
+
+                // Vytvoření vizuální skupiny
+                this.group = new THREE.Group();
+                this.buildVisuals(color, accentColor);
+
+                // Inicializace fyziky zbraně (2-částicový Verletův řetězec)
+                this.setupWeaponPhysics();
+
+                // Chůze / Krokování
+                this.leftFootPos = new THREE.Vector3(-0.15, 0, 0).add(this.pos);
+                this.rightFootPos = new THREE.Vector3(0.15, 0, 0).add(this.pos);
+                this.stepProgress = 0;
+                this.activeStepLeg = 'left';
+
+                this.keys = { w: false, a: false, s: false, d: false };
+            }
+
+            // Konstrukce 3D figuríny (Mannequin)
+            buildVisuals(colorHex, accentHex) {
+                const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.6, metalness: 0.1 });
+                const jointMat = new THREE.MeshStandardMaterial({ color: 0x33333c, roughness: 0.5, metalness: 0.3 });
+                const ironMat = new THREE.MeshStandardMaterial({ color: 0x888899, roughness: 0.3, metalness: 0.8 });
+
+                // Hlava
+                this.head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), mat);
+                this.head.position.y = 1.85;
+                this.head.castShadow = true;
+                this.group.add(this.head);
+
+                // Trup / Kyrys
+                this.torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.35), mat);
+                this.torso.position.y = 1.35;
+                this.torso.castShadow = true;
+                this.group.add(this.torso);
+
+                // Ramena
+                this.shoulderR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), jointMat);
+                this.shoulderR.position.set(0.35, 1.6, 0);
+                this.group.add(this.shoulderR);
+
+                this.shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), jointMat);
+                this.shoulderL.position.set(-0.35, 1.6, 0);
+                this.group.add(this.shoulderL);
+
+                // Předloktí (vytvoříme dynamické segmenty pro IK)
+                this.upperArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.45), mat);
+                this.lowerArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.4), mat);
+                this.upperArmR.castShadow = true;
+                this.lowerArmR.castShadow = true;
+                this.group.add(this.upperArmR);
+                this.group.add(this.lowerArmR);
+
+                this.upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.45), mat);
+                this.lowerArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.4), mat);
+                this.upperArmL.castShadow = true;
+                this.lowerArmL.castShadow = true;
+                this.group.add(this.upperArmL);
+                this.group.add(this.lowerArmL);
+
+                // Štít (připojený k levé ruce)
+                this.shieldGroup = new THREE.Group();
+                const shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.05, 16), jointMat);
+                shieldMesh.rotation.x = Math.PI / 2;
+                shieldMesh.castShadow = true;
+                this.shieldGroup.add(shieldMesh);
+
+                const shieldBoss = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), ironMat);
+                shieldBoss.position.z = 0.03;
+                this.shieldGroup.add(shieldBoss);
+                
+                this.group.add(this.shieldGroup);
+
+                // Zbraň (Vizualizace meče/sekery/kladiva)
+                this.weaponGroup = new THREE.Group();
+                this.buildWeaponMesh(ironMat, jointMat);
+                scene.add(this.weaponGroup); // Zbraň je v globálním prostoru kvůli fyzice
+
+                // Nohy (vizualizace)
+                this.upperLegL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.5), mat);
+                this.lowerLegL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.45), mat);
+                this.upperLegL.castShadow = true;
+                this.lowerLegL.castShadow = true;
+                this.group.add(this.upperLegL);
+                this.group.add(this.lowerLegL);
+
+                this.upperLegR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.5), mat);
+                this.lowerLegR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.45), mat);
+                this.upperLegR.castShadow = true;
+                this.lowerLegR.castShadow = true;
+                this.group.add(this.upperLegR);
+                this.group.add(this.lowerLegR);
+            }
+
+            buildWeaponMesh(ironMat, brassMat) {
+                const cfg = WEAPON_CONFIGS[this.weaponType];
+                
+                // Jilec / Rukojeť
+                const handleGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.25, 8);
+                const handleMat = new THREE.MeshStandardMaterial({ color: 0x422a1d, roughness: 0.8 });
+                const handle = new THREE.Mesh(handleGeo, handleMat);
+                handle.position.y = 0.1;
+                handle.castShadow = true;
+                this.weaponGroup.add(handle);
+
+                if (this.weaponType === 'sword') {
+                    // Záštita
+                    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.04), brassMat);
+                    guard.position.y = 0.22;
+                    guard.castShadow = true;
+                    this.weaponGroup.add(guard);
+
+                    // Čepel
+                    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, cfg.length - 0.2, 0.015), ironMat);
+                    blade.position.y = 0.22 + (cfg.length - 0.2)/2;
+                    blade.castShadow = true;
+                    this.weaponGroup.add(blade);
+                } 
+                else if (this.weaponType === 'axe') {
+                    // Topůrko prodloužení
+                    handle.scale.y = 2.0;
+                    handle.position.y = 0.2;
+
+                    // Ostří sekery
+                    const headGroup = new THREE.Group();
+                    headGroup.position.y = 0.7;
+
+                    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.03), ironMat);
+                    blade.position.x = 0.12;
+                    blade.castShadow = true;
+                    headGroup.add(blade);
+
+                    const sharp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.24, 0.01), ironMat);
+                    sharp.position.x = 0.21;
+                    sharp.rotation.y = 0.1;
+                    headGroup.add(sharp);
+
+                    this.weaponGroup.add(headGroup);
+                } 
+                else if (this.weaponType === 'hammer') {
+                    // Topůrko prodloužení
+                    handle.scale.y = 2.2;
+                    handle.position.y = 0.25;
+
+                    // Těžká hlava kladiva
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), ironMat);
+                    head.position.y = 0.8;
+                    head.castShadow = true;
+                    this.weaponGroup.add(head);
+                }
+            }
+
+            setupWeaponPhysics() {
+                const cfg = WEAPON_CONFIGS[this.weaponType];
+                
+                // Pozice ruky v prostoru
+                this.handPos = new THREE.Vector3(0.4, 1.15, 0.4).add(this.pos);
+                this.handTarget = this.handPos.clone();
+
+                // Fyzikální model meče = 2 částice spojené pevným lankem (Verlet)
+                this.hilt = this.handPos.clone(); // Částice 1 (Jilec)
+                this.tip = new THREE.Vector3(0.4, 1.15 + cfg.length, 0.4).add(this.pos); // Částice 2 (Špička)
+
+                this.hiltVel = new THREE.Vector3();
+                this.tipVel = new THREE.Vector3();
+
+                this.bladeLength = cfg.length;
+            }
+
+            solveArmIK(isRight, targetHand) {
+                // Pozice ramene v globálním prostoru
+                const shoulderOffset = new THREE.Vector3(isRight ? 0.32 : -0.32, 1.55, -0.05);
+                shoulderOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                const shoulderPos = this.pos.clone().add(shoulderOffset);
+
+                // Vektory kostí
+                const upperArmLen = 0.42;
+                const lowerArmLen = 0.38;
+
+                // Vektor k cíli
+                const toTarget = new THREE.Vector3().subVectors(targetHand, shoulderPos);
+                const targetDist = Math.min(toTarget.length(), upperArmLen + lowerArmLen - 0.01);
+                const dir = toTarget.clone().normalize();
+
+                // Výpočet ohnutí kloubu (lokte) směrem ven
+                const bendDir = new THREE.Vector3(isRight ? 1 : -1, -0.5, -0.3);
+                bendDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle).normalize();
+
+                let bendAxis = new THREE.Vector3().crossVectors(dir, bendDir).normalize();
+                if (bendAxis.lengthSq() < 0.001) bendAxis.set(0, 1, 0);
+
+                // Kosinová věta pro vnitřní úhel ramene
+                const cosAlpha = (upperArmLen * upperArmLen + targetDist * targetDist - lowerArmLen * lowerArmLen) / (2 * upperArmLen * targetDist);
+                const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+
+                // Pozice lokte
+                const elbowDir = dir.clone().applyAxisAngle(bendAxis, alpha);
+                const elbowPos = shoulderPos.clone().add(elbowDir.multiplyScalar(upperArmLen));
+
+                // Aktualizace meshů paží
+                const upperMesh = isRight ? this.upperArmR : this.upperArmL;
+                const lowerMesh = isRight ? this.lowerArmR : this.lowerArmL;
+
+                // Rotace a pozice horní paže
+                const upperCenter = new THREE.Vector3().addVectors(shoulderPos, elbowPos).multiplyScalar(0.5).sub(this.pos);
+                upperMesh.position.copy(upperCenter);
+                upperMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(elbowPos, shoulderPos).normalize());
+
+                // Rotace a pozice dolní paže
+                const lowerCenter = new THREE.Vector3().addVectors(elbowPos, targetHand).multiplyScalar(0.5).sub(this.pos);
+                lowerMesh.position.copy(lowerCenter);
+                lowerMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(targetHand, elbowPos).normalize());
+            }
+
+            solveLegIK(isLeft, targetFoot) {
+                const hipOffset = new THREE.Vector3(isLeft ? -0.15 : 0.15, 0.95, 0);
+                hipOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                const hipPos = this.pos.clone().add(hipOffset);
+
+                const upperLegLen = 0.48;
+                const lowerLegLen = 0.44;
+
+                const toTarget = new THREE.Vector3().subVectors(targetFoot, hipPos);
+                const targetDist = Math.min(toTarget.length(), upperLegLen + lowerLegLen - 0.01);
+                const dir = toTarget.clone().normalize();
+
+                const bendDir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle).normalize();
+                let bendAxis = new THREE.Vector3().crossVectors(dir, bendDir).normalize();
+                if (bendAxis.lengthSq() < 0.001) bendAxis.set(1, 0, 0);
+
+                const cosAlpha = (upperLegLen * upperLegLen + targetDist * targetDist - lowerLegLen * lowerLegLen) / (2 * upperLegLen * targetDist);
+                const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+
+                const kneeDir = dir.clone().applyAxisAngle(bendAxis, alpha);
+                const kneePos = hipPos.clone().add(kneeDir.multiplyScalar(upperLegLen));
+
+                const upperMesh = isLeft ? this.upperLegL : this.upperLegR;
+                const lowerMesh = isLeft ? this.lowerLegL : this.lowerLegR;
+
+                const upperCenter = new THREE.Vector3().addVectors(hipPos, kneePos).multiplyScalar(0.5).sub(this.pos);
+                upperMesh.position.copy(upperCenter);
+                upperMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(kneePos, hipPos).normalize());
+
+                const lowerCenter = new THREE.Vector3().addVectors(kneePos, targetFoot).multiplyScalar(0.5).sub(this.pos);
+                lowerMesh.position.copy(lowerCenter);
+                lowerMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(targetFoot, kneePos).normalize());
+            }
+
+            updateLegWalking(dt) {
+                const speed = new THREE.Vector3(this.vel.x, 0, this.vel.z).length();
+                const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+
+                // Ideální cílová pozice pro nohy při stoji
+                const baseFootL = this.pos.clone().addScaledVector(right, -0.16);
+                const baseFootR = this.pos.clone().addScaledVector(right, 0.16);
+
+                if (speed > 0.1 && this.stunned <= 0) {
+                    this.stepProgress += dt * speed * 3.5;
+                    
+                    if (this.stepProgress >= 1.0) {
+                        this.stepProgress = 0;
+                        this.activeStepLeg = this.activeStepLeg === 'left' ? 'right' : 'left';
+                    }
+
+                    // Pohyb nohy v oblouku (zdvihnutí)
+                    const swingHeight = 0.16 * Math.sin(this.stepProgress * Math.PI);
+                    const strideLength = 0.4;
+                    const movementDir = this.vel.clone().normalize();
+
+                    if (this.activeStepLeg === 'left') {
+                        // Levá noha ve švihu
+                        this.leftFootPos.copy(baseFootL).addScaledVector(movementDir, (this.stepProgress - 0.5) * strideLength);
+                        this.leftFootPos.y = swingHeight;
+                        // Pravá noha stojí
+                        this.rightFootPos.copy(baseFootR).addScaledVector(movementDir, -(this.stepProgress - 0.5) * 0.5 * strideLength);
+                        this.rightFootPos.y = 0;
+                    } else {
+                        // Pravá noha ve švihu
+                        this.rightFootPos.copy(baseFootR).addScaledVector(movementDir, (this.stepProgress - 0.5) * strideLength);
+                        this.rightFootPos.y = swingHeight;
+                        // Levá noha stojí
+                        this.leftFootPos.copy(baseFootL).addScaledVector(movementDir, -(this.stepProgress - 0.5) * 0.5 * strideLength);
+                        this.leftFootPos.y = 0;
+                    }
+                } else {
+                    // Navrácení nohou do klidové pozice
+                    this.leftFootPos.lerp(baseFootL, dt * 8);
+                    this.rightFootPos.lerp(baseFootR, dt * 8);
+                    this.leftFootPos.y = 0;
+                    this.rightFootPos.y = 0;
+                }
+
+                this.solveLegIK(true, this.leftFootPos);
+                this.solveLegIK(false, this.rightFootPos);
+            }
+
+            updatePhysics(dt, opponent) {
+                if (!this.alive) return;
+
+                const cfg = WEAPON_CONFIGS[this.weaponType];
+
+                // Snížení omráčení
+                if (this.stunned > 0) {
+                    this.stunned -= dt;
+                    this.vel.multiplyScalar(0.9); // Zbrzdění pohybu
+                }
+
+                // Pohyb postavy (WASD)
+                if (this.stunned <= 0) {
+                    const moveForce = 28.0;
+                    let fx = 0, fz = 0;
+
+                    // Rotace pohybu podle natočení kamery (která sleduje protivníka)
+                    const forwardVec = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                    const rightVec = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+
+                    if (this.keys.w) { fx += forwardVec.x; fz += forwardVec.z; }
+                    if (this.keys.s) { fx -= forwardVec.x; fz -= forwardVec.z; }
+                    if (this.keys.a) { fx -= rightVec.x; fz -= rightVec.z; }
+                    if (this.keys.d) { fx += rightVec.x; fz += rightVec.z; }
+
+                    if (fx !== 0 || fz !== 0) {
+                        const len = Math.sqrt(fx*fx + fz*fz);
+                        this.vel.x += (fx / len) * moveForce * dt;
+                        this.vel.z += (fz / len) * moveForce * dt;
+                    }
+                }
+
+                // Tření podlahy
+                this.vel.x *= 0.88;
+                this.vel.z *= 0.88;
+
+                // Integrace pohybu těla
+                this.pos.x += this.vel.x * dt;
+                this.pos.z += this.vel.z * dt;
+
+                // Udržování arény
+                const distFromCenter = Math.sqrt(this.pos.x * this.pos.x + this.pos.z * this.pos.z);
+                if (distFromCenter > 8.4) {
+                    const normX = this.pos.x / distFromCenter;
+                    const normZ = this.pos.z / distFromCenter;
+                    this.pos.set(normX * 8.4, this.pos.y, normZ * 8.4);
+                    this.vel.set(0, 0, 0);
+                }
+
+                // Natočení směrem k soupeři
+                if (opponent && opponent.alive) {
+                    const dx = opponent.pos.x - this.pos.x;
+                    const dz = opponent.pos.z - this.pos.z;
+                    this.angle = Math.atan2(dx, dz);
+                }
+
+                // ---- SVALOVÉ SÍLY & FYZIKA ZBRANĚ ----
+                const handLocal = new THREE.Vector3();
+
+                if (this.isPlayer) {
+                    // Hráč: Ovládání zbraně myší
+                    // Aktivní krytí (Pravé tlačítko myši)
+                    this.blocking = isRightMouseDown;
+
+                    // Převod pohybů myši na relativní pozici ruky vůči tělu
+                    if (!this.handOffset) this.handOffset = new THREE.Vector3(0.35, 1.15, 0.45);
+
+                    // Reakce na pohyb myši
+                    const sens = 0.0022;
+                    this.handOffset.x += mouseDeltaX * sens;
+                    this.handOffset.y -= mouseDeltaY * sens;
+
+                    // Omezení dosahu ruky (anatomický limit)
+                    const armLimit = 1.25;
+                    const shoulderLoc = new THREE.Vector3(0.32, 1.55, 0);
+                    const reachDist = this.handOffset.distanceTo(shoulderLoc);
+                    if (reachDist > armLimit) {
+                        const dir = new THREE.Vector3().subVectors(this.handOffset, shoulderLoc).normalize();
+                        this.handOffset.copy(shoulderLoc).addScaledVector(dir, armLimit);
+                    }
+
+                    // Výchozí návrat ruky (elastický sval)
+                    const elasticForce = 3.5;
+                    const defaultHandLoc = new THREE.Vector3(this.blocking ? -0.1 : 0.4, this.blocking ? 1.3 : 1.1, 0.45);
+                    this.handOffset.lerp(defaultHandLoc, dt * elasticForce);
+
+                    // Převod na globální souřadnice
+                    handLocal.copy(this.handOffset);
+                    handLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                    this.handPos.copy(this.pos).add(handLocal);
+                } else {
+                    // AI: Autonomní chování
+                    this.updateAI(dt, opponent);
+                    handLocal.copy(this.handOffset);
+                    handLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                    this.handPos.copy(this.pos).add(handLocal);
+                }
+
+                // ---- VERLETOVA FYZIKA ZBRANĚ (Jilec & Špička) ----
+                // Částice 1: Jilec (Hilt) je přitahován k ruce pružinou svalů
+                const hiltSpringForce = 350.0; // Jak pevně drží rukojeť v ruce
+                const hiltDamping = 0.88;
+                const toHand = new THREE.Vector3().subVectors(this.handPos, this.hilt);
+                
+                this.hiltVel.addScaledVector(toHand, hiltSpringForce * dt);
+                this.hiltVel.multiplyScalar(hiltDamping);
+                this.hilt.addScaledVector(this.hiltVel, dt);
+
+                // Částice 2: Špička (Tip) je tažena jilcem + svalová rotace (směr útoku)
+                // Určení cílového směru čepele (kam se má zbraň dívat)
+                const attackDir = new THREE.Vector3(0, 1.25, 0.8); // Výchozí směr dopředu/nahoru
+                if (this.blocking) {
+                    attackDir.set(-0.5, 0.8, 0.4); // Stojí v obraně
+                }
+                attackDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle).normalize();
+
+                const tipSpringForce = cfg.alignmentForce;
+                const tipDamping = 1.0 - cfg.drag;
+                
+                // Gravitace zbraně
+                const gravity = -4.5;
+                this.tipVel.y += gravity * dt;
+
+                // Síla zarovnání čepele do požadovaného směru
+                const targetTipPos = this.hilt.clone().addScaledVector(attackDir, this.bladeLength);
+                const toTargetTip = new THREE.Vector3().subVectors(targetTipPos, this.tip);
+
+                this.tipVel.addScaledVector(toTargetTip, tipSpringForce * dt);
+                this.tipVel.multiplyScalar(tipDamping);
+                this.tip.addScaledVector(this.tipVel, dt);
+
+                // Verletova vazba délky: Částice musí zůstat přesně na délku čepele od sebe
+                const currentBladeVec = new THREE.Vector3().subVectors(this.tip, this.hilt);
+                const currentLen = currentBladeVec.length();
+                if (currentLen > 0.001) {
+                    const delta = currentLen - this.bladeLength;
+                    const correction = currentBladeVec.normalize().multiplyScalar(delta * 0.5);
+                    this.hilt.add(correction);
+                    this.tip.sub(correction);
+                }
+
+                // Aktualizace pozic IK končetin a vizuálů
+                this.group.position.copy(this.pos);
+                this.group.rotation.y = this.angle;
+
+                // IK pravé ruky drží jilec zbraně
+                this.solveArmIK(true, this.hilt);
+
+                // IK levé ruky drží štít
+                const shieldLoc = new THREE.Vector3(this.blocking ? -0.1 : -0.38, this.blocking ? 1.35 : 1.05, this.blocking ? 0.38 : 0.25);
+                shieldLoc.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle).add(this.pos);
+                this.solveArmIK(false, shieldLoc);
+
+                this.shieldGroup.position.copy(shieldLoc).sub(this.pos);
+                this.shieldGroup.rotation.y = this.blocking ? 0.4 : -0.2;
+
+                // Pozice a rotace zbraně v prostoru
+                this.weaponGroup.position.copy(this.hilt);
+                this.weaponGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(this.tip, this.hilt).normalize());
+
+                // Chůze / Krok
+                this.updateLegWalking(dt);
+            }
+
+            updateAI(dt, opponent) {
+                if (!opponent || !opponent.alive) return;
+
+                if (!this.aiTimer) this.aiTimer = 0;
+                if (!this.handOffset) this.handOffset = new THREE.Vector3(0.35, 1.15, 0.45);
+                if (!this.aiState) this.aiState = 'spacing'; // 'spacing', 'attacking', 'blocking'
+
+                this.aiTimer -= dt;
+
+                const dist = this.pos.distanceTo(opponent.pos);
+
+                // Rozhodovací cyklus AI každých 0.4-0.8 sekund
+                if (this.aiTimer <= 0) {
+                    this.aiTimer = 0.4 + Math.random() * 0.4;
+                    const roll = Math.random();
+
+                    if (dist > 2.5) {
+                        this.aiState = 'closing';
+                    } else if (dist < 1.4) {
+                        this.aiState = roll < 0.4 ? 'attacking' : 'retreating';
+                    } else {
+                        // Taktická vzdálenost
+                        if (roll < 0.35) {
+                            this.aiState = 'attacking';
+                        } else if (roll < 0.65) {
+                            this.aiState = 'blocking';
+                        } else {
+                            this.aiState = 'spacing';
+                        }
+                    }
+                }
+
+                // Simulace kláves pro pohyb AI na základě stavu
+                this.keys.w = false;
+                this.keys.s = false;
+                this.keys.a = false;
+                this.keys.d = false;
+
+                // Kroužení kolem hráče
+                const strafeVal = Math.sin(Date.now() * 0.001) > 0;
+
+                if (this.aiState === 'closing') {
+                    this.keys.w = true;
+                } else if (this.aiState === 'retreating') {
+                    this.keys.s = true;
+                } else if (this.aiState === 'spacing') {
+                    if (strafeVal) this.keys.a = true;
+                    else this.keys.d = true;
+                }
+
+                // Chování ruky / zbraně AI
+                this.blocking = this.aiState === 'blocking';
+
+                if (this.aiState === 'attacking') {
+                    // Švihnutí rukou (trajektorie seků)
+                    const swingSpeed = 14.0;
+                    if (!this.swingPhase) this.swingPhase = 0;
+                    this.swingPhase += dt * swingSpeed;
+
+                    // Trajektorie seků z boku
+                    this.handOffset.x = 0.45 + Math.sin(this.swingPhase) * 0.95;
+                    this.handOffset.y = 1.0 + Math.cos(this.swingPhase * 0.5) * 0.4;
+                    this.handOffset.z = 0.4 + Math.sin(this.swingPhase * 0.8) * 0.3;
+
+                    if (this.swingPhase > Math.PI * 1.5) {
+                        this.swingPhase = 0;
+                        this.aiState = 'spacing';
+                    }
+                } else if (this.blocking) {
+                    // Blokovací postoj před tělem
+                    this.handOffset.lerp(new THREE.Vector3(-0.05, 1.35, 0.4), dt * 6);
+                } else {
+                    // Pohodový postoj
+                    this.handOffset.lerp(new THREE.Vector3(0.35, 1.15, 0.45), dt * 4);
+                }
+            }
+
+            // Aplikace poškození a kinetického nárazu (knockback)
+            applyDamage(amount, hitPoint, attacker) {
+                if (!this.alive) return;
+
+                // Výpočet stamina absorpce, pokud aktivně blokuje štítem
+                if (this.blocking) {
+                    // Kontrola úhlu nárazu - štít kryje jen zepředu
+                    const toHit = new THREE.Vector3().subVectors(hitPoint, this.pos).normalize();
+                    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle);
+                    const angleDiff = toHit.dot(forward);
+
+                    if (angleDiff > 0.1) { // 90° ochranný kužel
+                        this.stamina = Math.max(0, this.stamina - amount * 0.6);
+                        spawnSparks(hitPoint, 0x9c6644); // Dřevěné třísky ze štítu
+                        
+                        // Zpětný ráz pro útočníka
+                        if (attacker) {
+                            attacker.hiltVel.multiplyScalar(-0.4);
+                            attacker.tipVel.multiplyScalar(-0.4);
+                        }
+
+                        if (this.stamina <= 0) {
+                            this.stunned = 0.85; // Prolomení obrany
+                            this.stamina = 40;
+                            spawnText(this.pos.clone().add({x:0, y:2, z:0}), "PROLOMENÍ OBRANY", 0xffaa00);
+                        } else {
+                            spawnText(this.pos.clone().add({x:0, y:2, z:0}), "VYKRYTO", 0xcccccc);
+                            return; // Žádné zranění do zdraví
+                        }
+                    }
+                }
+
+                // Inkasování zranění
+                this.health = Math.max(0, this.health - amount);
+                this.stunned = amount > 25 ? 0.45 : 0.25; // Omráčení dle síly rány
+
+                // Kinetický impulz do těla (Knockback)
+                const pushDir = new THREE.Vector3().subVectors(this.pos, hitPoint);
+                pushDir.y = 0;
+                pushDir.normalize();
+                this.vel.addScaledVector(pushDir, amount * 0.15);
+
+                // Krvavý jiskřivý efekt
+                spawnSparks(hitPoint, 0x880000, 15);
+                addBloodDecal(hitPoint);
+
+                // Kamera zatřese
+                if (this.isPlayer) {
+                    cameraShake = amount * 0.015;
+                }
+
+                // Plující text o poškození
+                spawnText(this.pos.clone().add({x:0, y:2.1, z:0}), `-${Math.ceil(amount)} HP`, 0xff3333);
+
+                // Úmrtí
+                if (this.health <= 0) {
+                    this.alive = false;
+                    this.onDeath();
+                }
+            }
+
+            onDeath() {
+                // Převod na hadrovou panenku (Jednoduchá simulace kolapsu na zem)
+                this.group.rotation.x = Math.PI / 2;
+                this.group.position.y = 0.15;
+                this.weaponGroup.position.y = 0.1;
+                this.weaponGroup.rotation.x = Math.PI / 2;
+                
+                if (this.isPlayer) {
+                    score.ai++;
+                    showCombatBanner("PORÁŽKA");
+                } else {
+                    score.player++;
+                    showCombatBanner("VÍTĚZSTVÍ");
+                }
+            }
+        }
+
+        function checkCombatCollisions() {
+            if (!p1.alive || !p2.alive) return;
+
+            // Kontrola kolize: Meč Hráče (p1) vs Tělo AI (p2)
+            checkSwordToBody(p1, p2);
+
+            // Kontrola kolize: Meč AI (p2) vs Tělo Hráče (p1)
+            checkSwordToBody(p2, p1);
+
+            // Kontrola kolize: Meč vs Meč (Clashing!)
+            checkSwordToSword(p1, p2);
+        }
+
+        // Kolize čepele meče s kruhovým tělem oponenta
+        function checkSwordToBody(attacker, victim) {
+            // Reprezentace zbraně jako úsečka Hilt -> Tip
+            const p1 = attacker.hilt;
+            const p2 = attacker.tip;
+
+            // Reprezentace těla jako vertikální válec (pos až pos + výška)
+            const cPos = victim.pos.clone();
+            cPos.y = 1.35; // Střed trupu
+
+            // Nejkratší vzdálenost mezi bodem (tělo) a úsečkou (čepel)
+            const lineVec = new THREE.Vector3().subVectors(p2, p1);
+            const lineLenSq = lineVec.lengthSq();
+            
+            let t = 0;
+            if (lineLenSq > 0.0001) {
+                t = new THREE.Vector3().subVectors(cPos, p1).dot(lineVec) / lineLenSq;
+                t = Math.max(0, Math.min(1, t)); // Omezení na úsečku jilec-špička
+            }
+
+            const closestPointOnBlade = p1.clone().addScaledVector(lineVec, t);
+            const distToVictim = closestPointOnBlade.distanceTo(cPos);
+
+            // Kolizní rádius těla
+            const hitRadius = victim.radius;
+
+            if (distToVictim < hitRadius) {
+                // Došlo k zásahu!
+                // Rychlost čepele v místě kontaktu (lineární interpolace rychlostí konců)
+                const contactVel = new THREE.Vector3().lerpVectors(attacker.hiltVel, attacker.tipVel, t);
+                const impactSpeed = contactVel.length();
+
+                // Minimální rychlost pro uznání zásahu
+                if (impactSpeed > 3.0) {
+                    // Výpočet poškození podle rychlosti a konfigurace zbraně
+                    const cfg = WEAPON_CONFIGS[attacker.weaponType];
+                    // Poměr síly zásahu
+                    const speedRatio = Math.min(impactSpeed / 12.0, 1.8);
+                    let dmg = cfg.baseDamage * speedRatio;
+
+                    // BONUS ZA FOOTWORK: Pokud se útočník hýbe směrem k oběti, síla se zvětší
+                    const attackMoveDir = attacker.vel.clone().normalize();
+                    const toVictim = new THREE.Vector3().subVectors(victim.pos, attacker.pos).normalize();
+                    const footworkModifier = attackMoveDir.dot(toVictim); // 1.0 = ideální pohyb vpřed
+                    if (footworkModifier > 0.4) {
+                        dmg *= 1.35;
+                        spawnText(attacker.pos.clone().add({x:0, y:1.8, z:0}), "KROK VPŘED (+35%)", 0x44ccff);
+                    }
+
+                    // Aplikace zranění
+                    victim.applyDamage(dmg, closestPointOnBlade, attacker);
+
+                    // Odraz zbraně po nárazu
+                    const pushBack = contactVel.clone().normalize().multiplyScalar(-3.0);
+                    attacker.hiltVel.add(pushBack);
+                    attacker.tipVel.add(pushBack);
+
+                    // Zpomalení času (cinematic impact)
+                    triggerSlowMo();
+                }
+            }
+        }
+
+        // Kolize čepelí meče mezi sebou (Clashing)
+        function checkSwordToSword(f1, f2) {
+            // Úsečky obou čepelí
+            const s1_p1 = f1.hilt;
+            const s1_p2 = f1.tip;
+
+            const s2_p1 = f2.hilt;
+            const s2_p2 = f2.tip;
+
+            // Výpočet nejkratší vzdálenosti mezi dvěma úsečkami v 3D prostoru
+            const p13 = new THREE.Vector3().subVectors(s1_p1, s2_p1);
+            const d1343 = p13.dot(new THREE.Vector3().subVectors(s2_p2, s2_p1));
+            const d4321 = new THREE.Vector3().subVectors(s2_p2, s2_p1).dot(new THREE.Vector3().subVectors(s1_p2, s1_p1));
+            const d1321 = p13.dot(new THREE.Vector3().subVectors(s1_p2, s1_p1));
+            const d4343 = new THREE.Vector3().subVectors(s2_p2, s2_p1).dot(new THREE.Vector3().subVectors(s2_p2, s2_p1));
+            const d2121 = new THREE.Vector3().subVectors(s1_p2, s1_p1).dot(new THREE.Vector3().subVectors(s1_p2, s1_p1));
+
+            const denom = d2121 * d4343 - d4321 * d4321;
+            if (Math.abs(denom) < 0.0001) return; // Paralelní meče
+
+            const numer = d1343 * d4321 - d1321 * d4343;
+            const mua = Math.max(0, Math.min(1, numer / denom));
+            const mub = Math.max(0, Math.min(1, (d1343 + mua * d4321) / d4343));
+
+            const pA = s1_p1.clone().addScaledVector(new THREE.Vector3().subVectors(s1_p2, s1_p1), mua);
+            const pB = s2_p1.clone().addScaledVector(new THREE.Vector3().subVectors(s2_p2, s2_p1), mub);
+
+            const dist = pA.distanceTo(pB);
+            const swordThickness = 0.09;
+
+            if (dist < swordThickness) {
+                // Došlo ke střetu zbraní (Clash)!
+                const speed1 = f1.tipVel.length();
+                const speed2 = f2.tipVel.length();
+
+                if (speed1 > 1.5 || speed2 > 1.5) {
+                    // Bod střetu
+                    const clashPoint = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+
+                    // Odrazové vektory sil (proti směru relativní rychlosti)
+                    const repelDir = new THREE.Vector3().subVectors(pA, pB).normalize();
+                    const repelForce = 6.5 + (speed1 + speed2) * 0.35;
+
+                    f1.tipVel.addScaledVector(repelDir, repelForce * (1.0 / WEAPON_CONFIGS[f1.weaponType].mass));
+                    f2.tipVel.addScaledVector(repelDir, -repelForce * (1.0 / WEAPON_CONFIGS[f2.weaponType].mass));
+
+                    // Vizuální jiskry střetu oceli
+                    spawnSparks(clashPoint, 0xffd700, 8); // Zlaté jiskry
+
+                    // Zablokování lehkého klouzání
+                    f1.hiltVel.addScaledVector(repelDir, repelForce * 0.2);
+                    f2.hiltVel.addScaledVector(repelDir, -repelForce * 0.2);
+                }
+            }
+        }
+
+        // Částice (Jiskry / Krev)
+        function spawnSparks(position, colorHex, count = 10) {
+            const geo = new THREE.BoxGeometry(0.03, 0.03, 0.03);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+            for (let i = 0; i < count; i++) {
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.copy(position);
+
+                // Náhodná rychlost vyvržení
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 6,
+                    Math.random() * 5 + 1.5,
+                    (Math.random() - 0.5) * 6
+                );
+
+                scene.add(mesh);
+                particles.push({
+                    mesh,
+                    vel,
+                    life: 0.6 + Math.random() * 0.4
+                });
+            }
+        }
+
+        // Krev na podlaze (Trvalá textura / mesh)
+        function addBloodDecal(position) {
+            // Krevní skvrna na zemi pod bodem zásahu
+            const radius = 0.2 + Math.random() * 0.35;
+            const geo = new THREE.CylinderGeometry(radius, radius, 0.01, 8);
+            const mat = new THREE.MeshStandardMaterial({ 
+                color: 0x5a0000, 
+                roughness: 0.9,
+                metalness: 0.0 
+            });
+            const decal = new THREE.Mesh(geo, mat);
+            
+            decal.position.set(
+                position.x + (Math.random() - 0.5) * 0.3,
+                0.015, // Těsně nad podlahou arény
+                position.z + (Math.random() - 0.5) * 0.3
+            );
+            decal.rotation.y = Math.random() * Math.PI;
+            scene.add(decal);
+            bloodDecals.push(decal);
+
+            // Limit na max 60 skvrn kvůli výkonu
+            if (bloodDecals.length > 60) {
+                const old = bloodDecals.shift();
+                scene.remove(old);
+            }
+        }
+
+        // Plovoucí bojové texty v 3D prostoru
+        let activeTexts = [];
+
+        function spawnText(position, message, colorHex) {
+            const div = document.createElement('div');
+            div.style.position = 'absolute';
+            div.style.color = `#${colorHex.toString(16)}`;
+            div.style.fontFamily = 'Cinzel, serif';
+            div.style.fontWeight = '900';
+            div.style.fontSize = '18px';
+            div.style.textShadow = '2px 2px 4px #000';
+            div.style.pointerEvents = 'none';
+            div.textContent = message;
+            document.body.appendChild(div);
+
+            activeTexts.push({
+                element: div,
+                pos: position.clone(),
+                life: 1.0,
+                velY: 1.5
+            });
+        }
+
+        // Aktualizace pozic 3D textů vůči kameře
+        function updateFloatingTexts(dt) {
+            const tempV = new THREE.Vector3();
+            activeTexts.forEach((t, index) => {
+                t.life -= dt;
+                t.pos.y += t.velY * dt;
+
+                // Projekce 3D do 2D obrazovky
+                tempV.copy(t.pos).project(camera);
+
+                // Kontrola viditelnosti za kamerou
+                if (t.life <= 0 || tempV.z > 1) {
+                    document.body.removeChild(t.element);
+                    activeTexts.splice(index, 1);
+                } else {
+                    const x = (tempV.x *  .5 + .5) * window.innerWidth;
+                    const y = (tempV.y * -.5 + .5) * window.innerHeight;
+                    t.element.style.left = `${x}px`;
+                    t.element.style.top = `${y}px`;
+                    t.element.style.opacity = t.life;
+                }
+            });
+        }
+
+        let cameraShake = 0;
+
+        function updateCamera(dt) {
+            if (!p1 || !p2) return;
+
+            // Kamera se staví za Hráče a hledí na AI Protivníka
+            const targetPos = p1.pos.clone();
+            
+            // Směrový vektor k protivníkovi
+            const lookDir = new THREE.Vector3().subVectors(p2.pos, p1.pos).normalize();
+
+            // Pozice kamery: Krok dozadu od hráče + mírně zvýšený nadhled
+            const camTarget = p1.pos.clone()
+                .addScaledVector(lookDir, -3.8) // Vzdálenost dozadu
+                .add({x: 0, y: 1.9, z: 0});     // Výška kamery
+
+            camera.position.lerp(camTarget, dt * 6.5);
+
+            // Otřesy kamery (při zásahu)
+            if (cameraShake > 0.001) {
+                camera.position.x += (Math.random() - 0.5) * cameraShake;
+                camera.position.y += (Math.random() - 0.5) * cameraShake;
+                camera.position.z += (Math.random() - 0.5) * cameraShake;
+                cameraShake *= 0.88; // Tlumení otřesů
+            }
+
+            // Pohled směřuje přesně do středu mezi oběma bojovníky (těžiště boje)
+            const combatFocus = new THREE.Vector3().addVectors(p1.pos, p2.pos).multiplyScalar(0.5);
+            combatFocus.y += 1.2; // Výška očí
+
+            camera.lookAt(combatFocus);
+        }
+
+        // Dočasné filmové zpomalení času při zásahu
+        function triggerSlowMo() {
+            timeScale = 0.18;
+            setTimeout(() => {
+                timeScale = 1.0;
+            }, 140);
+        }
+
+        function showCombatBanner(text) {
+            const banner = document.getElementById('combat-banner');
+            const bannerText = document.getElementById('combat-banner-text');
+
+            bannerText.textContent = text;
+            if (text === "VÍTĚZSTVÍ") {
+                bannerText.className = "text-6xl font-black tracking-widest text-emerald-500 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]";
+            } else {
+                bannerText.className = "text-6xl font-black tracking-widest text-red-600 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]";
+            }
+
+            banner.classList.remove('hidden');
+            setTimeout(() => {
+                banner.classList.remove('opacity-0', 'scale-95');
+                banner.classList.add('opacity-100', 'scale-100');
+            }, 50);
+        }
+
+        function hideCombatBanner() {
+            const banner = document.getElementById('combat-banner');
+            banner.classList.add('opacity-0', 'scale-95');
+            banner.classList.remove('opacity-100', 'scale-100');
+            setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 300);
+        }
+
+        function resetRound() {
+            hideCombatBanner();
+            
+            // Resetování životů a pozic
+            p1.health = 100;
+            p1.stamina = 100;
+            p1.alive = true;
+            p1.stunned = 0;
+            p1.pos.set(-2.5, 0, 0);
+            p1.vel.set(0, 0, 0);
+            p1.setupWeaponPhysics();
+            p1.weaponType = activeWeapon;
+            
+            // Rekonstrukce vizuálu zbraně hráče, pokud byla změněna v lobby
+            scene.remove(p1.weaponGroup);
+            p1.weaponGroup = new THREE.Group();
+            p1.buildWeaponMesh(new THREE.MeshStandardMaterial({ color: 0x888899, roughness: 0.3, metalness: 0.8 }), new THREE.MeshStandardMaterial({ color: 0x33333c, roughness: 0.5, metalness: 0.3 }));
+            scene.add(p1.weaponGroup);
+
+            p2.health = 100;
+            p2.stamina = 100;
+            p2.alive = true;
+            p2.stunned = 0;
+            p2.pos.set(2.5, 0, 0);
+            p2.vel.set(0, 0, 0);
+            p2.setupWeaponPhysics();
+
+            // Odstranění zbytků krve
+            bloodDecals.forEach(b => scene.remove(b));
+            bloodDecals = [];
+            
+            // Resetování skóre v UI
+            updateHUD();
+        }
+
+        function updateHUD() {
+            document.getElementById('p1-health').style.width = `${Math.max(0, p1.health)}%`;
+            document.getElementById('p1-health-text').textContent = `${Math.ceil(p1.health)} / 100`;
+            document.getElementById('p1-stamina').style.width = `${Math.max(0, p1.stamina)}%`;
+
+            document.getElementById('p2-health').style.width = `${Math.max(0, p2.health)}%`;
+            document.getElementById('p2-health-text').textContent = `${Math.ceil(p2.health)} / 100`;
+            document.getElementById('p2-stamina').style.width = `${Math.max(0, p2.stamina)}%`;
+
+            document.getElementById('score-display').textContent = `${score.player} - ${score.ai}`;
+
+            // Rychloměr
+            const swordSpeed = p1.tipVel.length();
+            const speedInd = document.getElementById('speed-indicator');
+            speedInd.textContent = `${swordSpeed.toFixed(1)} m/s`;
+            if (swordSpeed > 8.0) {
+                speedInd.className = "text-lg font-bold text-red-500 tracking-wide";
+            } else if (swordSpeed > 4.5) {
+                speedInd.className = "text-lg font-bold text-yellow-500 tracking-wide";
+            } else {
+                speedInd.className = "text-lg font-bold text-zinc-400 tracking-wide";
+            }
+        }
+
+        function handleMouseMove(e) {
+            if (document.pointerLockElement === renderer.domElement && gameRunning) {
+                mouseDeltaX = e.movementX;
+                mouseDeltaY = e.movementY;
+            }
+        }
+
+        function handleMouseDown(e) {
+            if (e.button === 2) {
+                isRightMouseDown = true;
+            }
+        }
+
+        function handleMouseUp(e) {
+            if (e.button === 2) {
+                isRightMouseDown = false;
+            }
+        }
+
+        function handleKeyDown(e) {
+            const key = e.key.toLowerCase();
+            if (p1 && p1.alive) {
+                if (key === 'w') p1.keys.w = true;
+                if (key === 's') p1.keys.s = true;
+                if (key === 'a') p1.keys.a = true;
+                if (key === 'd') p1.keys.d = true;
+            }
+
+            if (key === 'r' && gameRunning) {
+                resetRound();
+            }
+        }
+
+        function handleKeyUp(e) {
+            const key = e.key.toLowerCase();
+            if (p1) {
+                if (key === 'w') p1.keys.w = false;
+                if (key === 's') p1.keys.s = false;
+                if (key === 'a') p1.keys.a = false;
+                if (key === 'd') p1.keys.d = false;
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate(timestamp) {
+            requestAnimationFrame(animate);
+
+            if (!lastTime) lastTime = timestamp;
+            // Výpočet časového rozdílu (omezení extrémního lagu)
+            let dt = (timestamp - lastTime) / 1000;
+            dt = Math.min(dt, 0.1);
+            lastTime = timestamp;
+
+            // Aplikace filmového zpomalení
+            const modifiedDt = dt * timeScale;
+
+            if (gameRunning) {
+                // Plápolání loučí
+                torches.forEach(t => {
+                    const flicker = Math.sin(timestamp * 0.012 + t.userData.seed) * Math.cos(timestamp * 0.007 + t.userData.seed);
+                    t.userData.light.intensity = t.userData.baseIntensity + flicker * 0.95;
+                });
+
+                // Aktualizace fyziky
+                p1.updatePhysics(modifiedDt, p2);
+                p2.updatePhysics(modifiedDt, p1);
+
+                // Výpočet kolizí zbraní
+                checkCombatCollisions();
+
+                // Odstředivé regenerování stamina pro oba
+                p1.stamina = Math.min(100, p1.stamina + modifiedDt * 16.0);
+                p2.stamina = Math.min(100, p2.stamina + modifiedDt * 16.0);
+
+                // Aktualizace částic
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.life -= modifiedDt;
+                    p.vel.y -= 9.81 * modifiedDt; // Gravitace částice
+                    p.mesh.position.addScaledVector(p.vel, modifiedDt);
+
+                    if (p.life <= 0 || p.mesh.position.y < 0.01) {
+                        scene.remove(p.mesh);
+                        particles.splice(i, 1);
+                    }
+                }
+
+                // Aktualizace plovoucího textu
+                updateFloatingTexts(modifiedDt);
+
+                // Kamera
+                updateCamera(modifiedDt);
+
+                // Aktualizace HUD
+                updateHUD();
+            }
+
+            // Vyčištění myši, pokud není pohyb
+            mouseDeltaX = 0;
+            mouseDeltaY = 0;
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            initEngine();
+            // Start smyčky
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
